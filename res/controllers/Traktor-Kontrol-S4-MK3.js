@@ -300,7 +300,7 @@ const MoveModes = {
 // motor wind up/down
 const MotorWindUpMilliseconds = 0;
 // Note: this my need some tweaking per device.
-const MotorWindDownMilliseconds = 200;
+const MotorWindDownMilliseconds = 0; //200;
 
 // Motor PID controller coefficients
 const ProportionalGain = 100*1000;//180000;
@@ -1208,20 +1208,20 @@ class CueButton extends PushButton {
         } else if (this.deck.wheelMode === WheelModes.motor && engine.getValue(this.group, "play") && pressed) {
             // We want to seek to Cue and stay there. Therefore, if we're in motor mode,
             // temporarily decouple playback rate from jogwheel motion.
-            this.deck.wheelHardStop();
+            // this.deck.wheelHardStop();
             engine.setValue(this.group, "cue_gotoandstop", pressed);
             // engine.setValue(this.group, this.inKey, pressed);
         } else {
             if (this.deck.wheelMode === WheelModes.motor) {
-                engine.setValue(this.group, "scratch2_enable", false);
-                if (this.deck.wheelScratchPauseTimerId !== 0) {
-                    engine.stopTimer(this.deck.wheelScratchPauseTimerId);
-                    this.deck.wheelScratchPauseTimerId = 0;
-                }
-                this.deck.wheelScratchPauseTimerId = engine.beginTimer(MotorWindDownMilliseconds, () => {
-                    this.deck.wheelScratchPauseTimerId = 0;
-                    engine.setValue(this.group, "scratch2_enable", false);
-                }, true);
+                // engine.setValue(this.group, "scratch2_enable", false);
+                // if (this.deck.wheelScratchPauseTimerId !== 0) {
+                //     engine.stopTimer(this.deck.wheelScratchPauseTimerId);
+                //     this.deck.wheelScratchPauseTimerId = 0;
+                // }
+                // this.deck.wheelScratchPauseTimerId = engine.beginTimer(MotorWindDownMilliseconds, () => {
+                //     this.deck.wheelScratchPauseTimerId = 0;
+                //     engine.setValue(this.group, "scratch2_enable", false);
+                // }, true);
             }
             engine.setValue(this.group, this.inKey, pressed);
         }
@@ -1297,7 +1297,7 @@ class HotcueButton extends PushButton {
                     !pressed && !this.shifted &&
                     engine.getValue(this.group, `hotcue_${this.number}_type`) === 1 && // hotcue
                     engine.getValue(this.group, this.outKey) === 2) { // currently previewing
-                this.deck.wheelHardStop();
+                // this.deck.wheelHardStop();
             }
             engine.setValue(this.group, this.inKey, pressed);
             if (this.shifted) {
@@ -3377,7 +3377,9 @@ class S4Mk3Deck extends Deck {
             deck: this,
             input: function(touched) {
                 this.touched = touched;
-                if (this.deck.wheelMode === WheelModes.vinyl || this.deck.wheelMode === WheelModes.motor) {
+                if (this.deck.wheelMode === WheelModes.motor) {
+                    // do nothing
+                } else if (this.deck.wheelMode === WheelModes.vinyl) {
                     if (touched) {
                         engine.setValue(this.group, "scratch2_enable", true);
                     } else {
@@ -3508,7 +3510,9 @@ class S4Mk3Deck extends Deck {
                             this.prevPitch = this.velocity;
                         }
                     } else {
-                        if (Math.abs(this.velocity) > 0.3) {
+                        // CUE FIX: here is where we restrict scrubbing to ONLY when the wheel is being touched
+                        if (this.deck.touched) {
+                        // if (Math.abs(this.velocity) > 0.3) {
                             engine.setValue(this.group, "scratch2", this.velocity);
                         } else {
                             engine.setValue(this.group, "scratch2", 0);
@@ -3884,10 +3888,11 @@ class S4Mk3MotorManager {
                     this.outputTrackingPrev = 0;
                     this.outputTorquePrev = 0;
                     this.isStopped = true;
+                    engine.setValue(this.deck.group, "scratch2_enable", false);
                 }
 
                 // CUE AND STOP: if you simply disable scratch mode as a rule, your cue-and-stop will work 100%
-                engine.setValue(this.deck.group, "scratch2_enable", false);
+                // engine.setValue(this.deck.group, "scratch2_enable", false);
 
                 // CUE AND STOP: but if you _also_ want the vinyl-like spindown on stop, this works, but might
                 // require different wheelHardStop / MotorWindDown timings to adapt to different hardware units
@@ -3902,6 +3907,7 @@ class S4Mk3MotorManager {
                         this.bypassPID = false;
                     }
                 } else {
+                    // XXX: don't think this is necessary anymore
                     engine.setValue(this.deck.group, "scratch2_enable", true);
                     this.bypassPID = true;
                 }
@@ -4119,62 +4125,62 @@ class S4Mk3MotorManager {
         // before breaking down the control parameters into physical constants.
 
         // // TESTING: display motor output visually on the console
-        if (engine.getValue(this.deck.group, "play") || (engine.getValue(this.deck.group, "scratch2") !== 0)) {
-            const motorOutputChars = 20;
-            let motorOutputRatio = (outputTorque / this.motorBuffMgr.maxOutput)*motorOutputChars;
-            let motorOutputString = "";
-            let motorOutputChar = "-";
-            if (motorOutputRatio < 0) {
-                motorOutputChar = "+";
-                motorOutputRatio = -motorOutputRatio;
-            }
-            for (let i = 0; i <= motorOutputChars; i++) {
-                if (motorOutputRatio > i) {
-                    motorOutputString += motorOutputChar;
-                } else {
-                    motorOutputString += ".";
-                }
-            }
-            motorOutputString += "|    ";
-            motorOutputString += trackingError.toFixed(2);
-            motorOutputString += " | ";
+        // if (engine.getValue(this.deck.group, "play") || (engine.getValue(this.deck.group, "scratch2") !== 0)) {
+        //     const motorOutputChars = 20;
+        //     let motorOutputRatio = (outputTorque / this.motorBuffMgr.maxOutput)*motorOutputChars;
+        //     let motorOutputString = "";
+        //     let motorOutputChar = "-";
+        //     if (motorOutputRatio < 0) {
+        //         motorOutputChar = "+";
+        //         motorOutputRatio = -motorOutputRatio;
+        //     }
+        //     for (let i = 0; i <= motorOutputChars; i++) {
+        //         if (motorOutputRatio > i) {
+        //             motorOutputString += motorOutputChar;
+        //         } else {
+        //             motorOutputString += ".";
+        //         }
+        //     }
+        //     motorOutputString += "|    ";
+        //     motorOutputString += trackingError.toFixed(2);
+        //     motorOutputString += " | ";
 
-            if (this.isStopped) {
-                motorOutputString += "STOP";
-            } else {
-                motorOutputString += "PLAY";
-            }
+        //     if (this.isStopped) {
+        //         motorOutputString += "STOP";
+        //     } else {
+        //         motorOutputString += "PLAY";
+        //     }
 
-            motorOutputString += " | ";
+        //     motorOutputString += " | ";
 
-            if (this.deck.isSlipping) {
-                motorOutputString += "SLIP";
-                if (playbackError > 0) {
-                    motorOutputString += "-";
-                } else {
-                    motorOutputString += "+";
-                }
-            } else if (this.isJogging) {
-                motorOutputString += "JOG";
-                if (playbackError > 0) {
-                    motorOutputString += "-";
-                } else {
-                    motorOutputString += "+";
-                }
-            } else {
-                motorOutputString += "     ";
-            }
+        //     if (this.deck.isSlipping) {
+        //         motorOutputString += "SLIP";
+        //         if (playbackError > 0) {
+        //             motorOutputString += "-";
+        //         } else {
+        //             motorOutputString += "+";
+        //         }
+        //     } else if (this.isJogging) {
+        //         motorOutputString += "JOG";
+        //         if (playbackError > 0) {
+        //             motorOutputString += "-";
+        //         } else {
+        //             motorOutputString += "+";
+        //         }
+        //     } else {
+        //         motorOutputString += "     ";
+        //     }
 
-            motorOutputString += " | ";
+        //     motorOutputString += " | ";
 
-            if (this.isUpToSpeed) {
-                motorOutputString += "UP2SPEED";
-            } else {
-                motorOutputString += "-------";
-            }
+        //     if (this.isUpToSpeed) {
+        //         motorOutputString += "UP2SPEED";
+        //     } else {
+        //         motorOutputString += "-------";
+        //     }
 
-            console.warn(motorOutputString);
-        }
+        //     console.warn(motorOutputString);
+        // }
 
         // Write the calculated value to the motor output buffer
         this.motorBuffMgr.setMotorOutput(this.deckMotorID, outputTorque);
